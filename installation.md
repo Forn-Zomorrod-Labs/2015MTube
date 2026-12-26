@@ -8,20 +8,9 @@ Follow these steps to get the project up and running:
 - *Mac (Homebrew):* `brew install php`
 - *Linux (Ubuntu/Debian):* `sudo apt install php`
 
-2. **Install Streamlink**
-   Streamlink is required to handle YouTube streams. Install it via `pip`:
-   ```bash
-   pip install streamlink
-   ```
+2. Get YouTube Data API v3 Key
 
-3. **Get YouTube Data API v3 Key**
-- Go to the [Google Cloud Console](https://console.cloud.google.com).
-- Create a new project (or use an existing one).
-- Enable the **YouTube Data API v3**.
-- Create credentials (**API Key**)
-- Save API key to main.php (`define('YOUTUBE_API_KEY', 'Your api key');`)
-
-4. **Download repository**
+4. Download repository
    Download this repository:
    If you have Git:
    ```bash
@@ -31,6 +20,11 @@ Follow these steps to get the project up and running:
    Download zip on the code tab.
    
    And open downloaded folder/unarchived zip.
+
+3. Save API key to config
+  - Open .env.example and change the value API_KEY (after =) to your API key
+  - If you want open on tablet change IS_TABLET to `true`
+  - Rename `.env.example` to `.env`
 
 4. **Run the Server**
    Start the local PHP development server by running the following command in your terminal:

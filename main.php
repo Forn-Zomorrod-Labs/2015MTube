@@ -1,12 +1,21 @@
 <?php
+
+require_once __DIR__ . '/vendor/autoload.php';
+
 ini_set('display_errors', '0');
 ini_set('display_startup_errors', '0');
 error_reporting(E_ALL & ~E_NOTICE & ~E_WARNING & ~E_DEPRECATED);
 
+$dotenv = Dotenv\Dotenv::createImmutable(__DIR__);
+$dotenv->load();
+
 // =============================================
 // Configuration
 // =============================================
-define('YOUTUBE_API_KEY', 'Your API key'); // Your API key
+define('YOUTUBE_API_KEY', $_ENV['API_KEY']);
+
+define('IS_TABLET', filter_var($_ENV['IS_TABLET'] ?? false, FILTER_VALIDATE_BOOLEAN));
+
 define('CACHE_DIR', __DIR__ . '/cache/'); // cache
 define('CACHE_TTL', 900);
 
@@ -111,25 +120,40 @@ function build_compact_video($videoId, $title, $channelTitle, $thumbUrl, $durati
     if ($isLive) {
         $badges[] = ['item_type' => 'badge', 'text' => fmt('LIVE')];
     }
+    $endpoint = [
+        'click_tracking_params' => random_ctp(),
+        '_navigation_endpoint_type' => 'generic_url',
+        'url' => '/watch?v=' . $videoId
+    ];
+    $thumbObj = [
+        'url' => $thumbUrl,
+        'width' => 120,
+        'height' => 90,
+        'thumb_width' => 120,
+        'thumb_height' => 90,
+        'posy' => 0,
+        'posx' => 0,
+        'stitched' => 1
+    ];
     return [
         'item_type' => 'compact_video',
         'encrypted_id' => $videoId,
+        'video_id' => $videoId,
         'title' => fmt($title),
         'short_byline' => fmt($channelTitle),
+        'short_byline_text' => fmt($channelTitle),
         'view_count' => fmt($viewCountStr),
         'length' => [
             'item_type' => 'formatted_string',
             'accessibility' => ['label' => $durationStr],
             'runs' => [['text' => $durationStr]]
         ],
-        'length_seconds' => $durationSec, // для плеера
-        'thumbnail_info' => [
-            'url' => $thumbUrl,
-            'width' => 128, 'height' => 1600,
-            'thumb_width' => 120, 'thumb_height' => 72,
-            'posy' => 0, 'posx' => 0, 'stitched' => 1
-        ],
-        'endpoint' => ['click_tracking_params' => random_ctp(), 'url' => '/watch?v=' . $videoId],
+        'length_text' => fmt($durationStr),
+        'length_seconds' => $durationSec,
+        'thumbnail_info' => $thumbObj,
+        'thumbnail' => $thumbObj,
+        'endpoint' => $endpoint,
+        'navigation_endpoint' => $endpoint,
         'is_watched' => $isWatched,
         'badges' => $badges,
         'menu' => [
@@ -154,46 +178,84 @@ function build_compact_video($videoId, $title, $channelTitle, $thumbUrl, $durati
 }
 
 function build_compact_channel($channelId, $title, $thumbUrl, $subscriberCount, $videoCount) {
+    $endpoint = [
+        'click_tracking_params' => random_ctp(),
+        '_navigation_endpoint_type' => 'generic_url',
+        'url' => '/channel/' . $channelId
+    ];
+    $thumbObj = [
+        'url' => $thumbUrl,
+        'width' => 88,
+        'height' => 88,
+        'thumb_width' => 88,
+        'thumb_height' => 88,
+        'posy' => 0,
+        'posx' => 0,
+        'stitched' => 0
+    ];
     return [
         'item_type' => 'compact_channel',
         'channel_id' => $channelId,
         'title' => fmt($title),
-        'thumbnail' => ['url' => $thumbUrl],
+        'thumbnail' => $thumbObj,
+        'thumbnail_info' => $thumbObj,
+        'endpoint' => $endpoint,
+        'navigation_endpoint' => $endpoint,
         'subscriber_count' => fmt(number_format($subscriberCount) . ' subscribers'),
         'video_count' => fmt(number_format($videoCount) . ' videos'),
-        'endpoint' => ['click_tracking_params' => random_ctp(), 'url' => '/channel/' . $channelId]
     ];
 }
 
 function build_compact_playlist($playlistId, $title, $channelTitle, $thumbUrl, $videoCount) {
+    $endpoint = [
+        'click_tracking_params' => random_ctp(),
+        '_navigation_endpoint_type' => 'generic_url',
+        'url' => '/playlist?list=' . $playlistId
+    ];
+    $thumbObj = [
+        'url' => $thumbUrl,
+        'width' => 320,
+        'height' => 180,
+        'thumb_width' => 320,
+        'thumb_height' => 180,
+        'posy' => 0,
+        'posx' => 0,
+        'stitched' => 0
+    ];
+    $thumbInfoObj = [
+        'url' => $thumbUrl,
+        'width' => 120,
+        'height' => 90,
+        'thumb_width' => 120,
+        'thumb_height' => 90,
+        'posy' => 0,
+        'posx' => 0,
+        'stitched' => 1
+    ];
     return [
         'item_type' => 'compact_playlist',
         'playlist_id' => $playlistId,
         'title' => fmt($title),
         'owner' => fmt($channelTitle),
+        'short_byline' => fmt($channelTitle),
+        'short_byline_text' => fmt($channelTitle),
         'video_count_short' => fmt((string)$videoCount),
-        'thumbnail_info' => [
-            'url' => $thumbUrl,
-            'width' => 320,
-            'height' => 180,
-            'thumb_width' => 320,
-            'thumb_height' => 180,
-            'posy' => 0,
-            'posx' => 0,
-            'stitched' => 0
-        ],
-        'endpoint' => [
-            'click_tracking_params' => random_ctp(),
-            '_navigation_endpoint_type' => 'generic_url',
-            'url' => '/playlist?list=' . $playlistId
-        ]
+        'video_count_short_text' => fmt((string)$videoCount),
+        'thumbnail' => $thumbObj,
+        'thumbnail_info' => $thumbInfoObj,
+        'endpoint' => $endpoint,
+        'navigation_endpoint' => $endpoint
     ];
 }
 
-function build_shelf($title, $items, $subtitle = '', $endpointUrl = '') {
-    return [
+function build_shelf($title, $items, $subtitle = '', $endpointUrl = '', $thumbnail = '') {
+    $shelf = [
         'item_type' => 'shelf',
-        'endpoint' => ['click_tracking_params' => random_ctp(), 'url' => $endpointUrl],
+        'endpoint' => [
+            'click_tracking_params' => random_ctp(),
+            '_navigation_endpoint_type' => 'generic_url',
+            'url' => $endpointUrl
+        ],
         'title' => fmt($title),
         'thumbnail' => ['url' => ''],
         'content' => [
@@ -205,6 +267,19 @@ function build_shelf($title, $items, $subtitle = '', $endpointUrl = '') {
         ],
         'subtitle' => fmt($subtitle)
     ];
+    
+    if ($thumbnail !== '') {
+        $shelf['thumbnail'] = [
+            'thumb_width' => 88,
+            'url' => $thumbnail,
+            'thumb_height' => 88,
+            'stitched' => 0,
+            'posy' => 19,
+            'posx' => 0
+        ];
+    }
+    
+    return $shelf;
 }
 
 function build_item_section($contents) {
@@ -218,7 +293,11 @@ function build_section_list($contents, $continuations = []) {
 function build_tab($title, $selected, $content, $url = '/') {
     return [
         'item_type' => 'tab',
-        'endpoint' => ['click_tracking_params' => random_ctp(), 'url' => $url],
+        'endpoint' => [
+            'click_tracking_params' => random_ctp(),
+            '_navigation_endpoint_type' => 'generic_url',
+            'url' => $url
+        ],
         'selected' => $selected,
         'title' => $title,
         'content' => $content
@@ -227,16 +306,25 @@ function build_tab($title, $selected, $content, $url = '/') {
 
 function build_playlist_video($videoId, $title, $channelTitle, $thumbUrl, $durationSec, $viewCount, $isLive = false, $playlistId = '') {
     $durationStr = $isLive ? 'LIVE' : format_duration($durationSec);
+
+    $navEndpoint = [
+        'click_tracking_params' => random_ctp(),
+        '_navigation_endpoint_type' => 'generic_url',
+        'url' => '/watch?list=' . $playlistId . '&v=' . $videoId
+    ];
+
     return [
         'item_type' => 'playlist_video',
         'video_id' => $videoId,
         'title' => fmt($title),
         'short_byline' => fmt($channelTitle),
+        'short_byline_text' => fmt($channelTitle),
         'length' => [
             'item_type' => 'formatted_string',
             'accessibility' => ['label' => $durationStr],
             'runs' => [['text' => $durationStr]]
         ],
+        'length_text' => fmt($durationStr),
         'thumbnail' => [
             'url' => $thumbUrl,
             'width' => 320,
@@ -247,13 +335,20 @@ function build_playlist_video($videoId, $title, $channelTitle, $thumbUrl, $durat
             'posx' => 0,
             'stitched' => 0
         ],
-        'endpoint' => [
-            'click_tracking_params' => random_ctp(),
-            '_navigation_endpoint_type' => 'generic_url',
-            'url' => '/watch?list=' . $playlistId . '&v=' . $videoId
+        'thumbnail_info' => [
+            'url' => $thumbUrl,
+            'width' => 120,
+            'height' => 90,
+            'thumb_width' => 120,
+            'thumb_height' => 90,
+            'posy' => 0,
+            'posx' => 0,
+            'stitched' => 1
         ],
+        'endpoint' => $navEndpoint,
+        'navigation_endpoint' => $navEndpoint,
         'is_watched' => false,
-        'set_video_id' => '',
+        'set_video_id' => $videoId,
         'annotation' => '',
         'bottom_standalone_badge' => null,
         'menu' => [
@@ -287,7 +382,7 @@ function handle_feed($params) {
 
     $sections = [];
 
-    // 1. Popular Right Now (через chart=mostPopular)
+    // Popular Right Now
     $popular = youtube_api('videos', [
         'part' => 'snippet,contentDetails,statistics',
         'chart' => 'mostPopular',
@@ -311,7 +406,7 @@ function handle_feed($params) {
     }
 
     if (!empty($videos)) {
-        $shelf = build_shelf('Popular Right Now', $videos, '', '/playlist?list=PLrEnWoR732-B41pmZfHgpOLjpKChWaA5l');
+        $shelf = build_shelf('Popular Right Now', $videos, '', '', 'https://web.archive.org/web/20160108040218im_/https://yt3.ggpht.com/1iSJqBRmL9FGwCqisL_l8xWGV82F5z4j9oqbcGD1qQmmWXTlNtsiWBlSuIaBx7w4pzAtvLZhzMBjf4m0ew=s88-nd');
         $sections[] = [
             'item_type' => 'item_section',
             'contents' => [$shelf],
@@ -319,65 +414,6 @@ function handle_feed($params) {
         ];
     }
 
-    // 2. Just-Released Music Videos
-    $music = youtube_api('search', [
-        'part' => 'snippet',
-        'type' => 'video',
-        'q' => 'music video',
-        'order' => 'date',
-        'maxResults' => 10,
-        'regionCode' => 'US'
-    ]);
-
-    $videos = [];
-    if (!isset($music['error']) && !empty($music['items'])) {
-        $videoIds = array_map(function($i) { return $i['id']['videoId']; }, $music['items']);
-        if (!empty($videoIds)) {
-            $details = youtube_api('videos', ['part' => 'contentDetails,statistics,snippet', 'id' => implode(',', $videoIds)]);
-            $vidDetails = [];
-            foreach ($details['items'] ?? [] as $v) {
-                $vidDetails[$v['id']] = [
-                    'duration' => iso8601_to_seconds($v['contentDetails']['duration']),
-                    'viewCount' => $v['statistics']['viewCount'] ?? 0,
-                    'isLive' => ($v['snippet']['liveBroadcastContent'] ?? 'none') === 'live'
-                ];
-            }
-            foreach ($music['items'] as $item) {
-                $vid = $item['id']['videoId'];
-                $d = $vidDetails[$vid] ?? ['duration' => 0, 'viewCount' => 0, 'isLive' => false];
-                $videos[] = build_compact_video(
-                    $vid,
-                    $item['snippet']['title'],
-                    $item['snippet']['channelTitle'],
-                    $item['snippet']['thumbnails']['default']['url'] ?? '',
-                    $d['duration'],
-                    $d['viewCount'],
-                    $d['isLive']
-                );
-            }
-        }
-    }
-
-    if (!empty($videos)) {
-        $shelf = build_shelf('Just-Released Music Videos', $videos, 'Avicii leads the pack...', '/playlist?list=PLrEnWoR732-D67iteOI6DPdJH1opjAuJt');
-        $sections[] = [
-            'item_type' => 'item_section',
-            'contents' => [$shelf],
-            'continuations' => []
-        ];
-    }
-
-    // Заглушка, если ничего не найдено
-    if (empty($sections)) {
-        $shelf = build_shelf('No videos available', []);
-        $sections[] = [
-            'item_type' => 'item_section',
-            'contents' => [$shelf],
-            'continuations' => []
-        ];
-    }
-
-    // Собираем section_list с массивом секций
     $sectionList = [
         'item_type' => 'section_list',
         'contents' => $sections,
@@ -387,11 +423,9 @@ function handle_feed($params) {
     $response = [
         'result' => 'ok',
         'conn' => 'wifi',
-        'build_signature' => 'en:0',
-        'signed_in_username' => '',
         'build_id' => 0,
         'content' => [
-            'header' => ['title' => fmt('What to Watch')],
+            'header' => ['title' => fmt('Home')],
             'feed_name' => 'what_to_watch',
             'single_column_browse_results' => [
                 'tabs' => [build_tab('Home', true, $sectionList, '/')]
@@ -408,32 +442,66 @@ function handle_feed($params) {
 function handle_results($params) {
     $query = $params['q'] ?? '';
     $searchType = $params['search_type'] ?? 'by_search';
-    $pageToken = isset($params['ctoken']) ? base64_decode($params['ctoken']) : null;
+    $isContinuation = !empty($params['action_continuation']) || !empty($params['ctoken']);
 
-    $cacheKey = 'results_' . md5($query . $searchType . $pageToken);
+    $pageToken = null;
+    if (!empty($params['ctoken'])) {
+        $decoded = base64_decode($params['ctoken']);
+        $tokenData = json_decode($decoded, true);
+        if (is_array($tokenData) && isset($tokenData['pageToken'])) {
+            $pageToken = $tokenData['pageToken'];
+            if ($query === '' && !empty($tokenData['q'])) {
+                $query = $tokenData['q'];
+            }
+            if (!isset($params['search_type']) && !empty($tokenData['search_type'])) {
+                $searchType = $tokenData['search_type'];
+            }
+        } else {
+            $pageToken = $decoded;
+        }
+    }
+
+    $cacheKey = 'results' . md5($query . $searchType . $pageToken . ($isContinuation ? 'c' : ''));
     if ($cached = cache_get($cacheKey)) return $cached;
 
     $items = [];
     $nextPageToken = null;
 
     if ($searchType == 'by_search') {
-        // Поиск видео
         $searchParams = [
             'part' => 'snippet',
-            'type' => 'video',
+            'type' => 'video,channel,playlist',
             'q' => $query,
             'maxResults' => 20,
             'regionCode' => 'US'
         ];
         if ($pageToken) $searchParams['pageToken'] = $pageToken;
+
         $data = youtube_api('search', $searchParams);
         if (isset($data['error'])) return ['result' => 'error', 'message' => 'API error'];
+
         $itemsData = $data['items'] ?? [];
         $nextPageToken = $data['nextPageToken'] ?? null;
-        $videoIds = array_map(function($i) { return $i['id']['videoId']; }, $itemsData);
+
+        $videoIds = [];
+        $channelIds = [];
+        $playlistIds = [];
+        foreach ($itemsData as $item) {
+            if (!empty($item['id']['videoId'])) {
+                $videoIds[] = $item['id']['videoId'];
+            } elseif (!empty($item['id']['channelId'])) {
+                $channelIds[] = $item['id']['channelId'];
+            } elseif (!empty($item['id']['playlistId'])) {
+                $playlistIds[] = $item['id']['playlistId'];
+            }
+        }
+
         $videoDetails = [];
         if (!empty($videoIds)) {
-            $details = youtube_api('videos', ['part' => 'contentDetails,statistics,snippet', 'id' => implode(',', $videoIds)]);
+            $details = youtube_api('videos', [
+                'part' => 'contentDetails,statistics,snippet',
+                'id' => implode(',', $videoIds)
+            ]);
             foreach ($details['items'] ?? [] as $v) {
                 $videoDetails[$v['id']] = [
                     'duration' => iso8601_to_seconds($v['contentDetails']['duration']),
@@ -442,19 +510,65 @@ function handle_results($params) {
                 ];
             }
         }
-        $items = [];
+
+        $channelStats = [];
+        if (!empty($channelIds)) {
+            $stats = youtube_api('channels', [
+                'part' => 'statistics',
+                'id' => implode(',', $channelIds)
+            ]);
+            foreach ($stats['items'] ?? [] as $ch) {
+                $channelStats[$ch['id']] = [
+                    'subscriberCount' => $ch['statistics']['subscriberCount'] ?? 0,
+                    'videoCount' => $ch['statistics']['videoCount'] ?? 0
+                ];
+            }
+        }
+
+        $playlistCounts = [];
+        if (!empty($playlistIds)) {
+            $pls = youtube_api('playlists', [
+                'part' => 'contentDetails',
+                'id' => implode(',', $playlistIds)
+            ]);
+            foreach ($pls['items'] ?? [] as $pl) {
+                $playlistCounts[$pl['id']] = $pl['contentDetails']['itemCount'] ?? 0;
+            }
+        }
+
         foreach ($itemsData as $item) {
-            $vid = $item['id']['videoId'];
-            $d = $videoDetails[$vid] ?? ['duration' => 0, 'viewCount' => 0, 'isLive' => false];
-            $items[] = build_compact_video(
-                $vid,
-                $item['snippet']['title'],
-                $item['snippet']['channelTitle'],
-                $item['snippet']['thumbnails']['default']['url'] ?? '',
-                $d['duration'],
-                $d['viewCount'],
-                $d['isLive']
-            );
+            if (!empty($item['id']['videoId'])) {
+                $vid = $item['id']['videoId'];
+                $d = $videoDetails[$vid] ?? ['duration' => 0, 'viewCount' => 0, 'isLive' => false];
+                $items[] = build_compact_video(
+                    $vid,
+                    $item['snippet']['title'],
+                    $item['snippet']['channelTitle'],
+                    $item['snippet']['thumbnails']['default']['url'] ?? '',
+                    $d['duration'],
+                    $d['viewCount'],
+                    $d['isLive']
+                );
+            } elseif (!empty($item['id']['channelId'])) {
+                $cid = $item['id']['channelId'];
+                $s = $channelStats[$cid] ?? ['subscriberCount' => 0, 'videoCount' => 0];
+                $items[] = build_compact_channel(
+                    $cid,
+                    $item['snippet']['title'],
+                    $item['snippet']['thumbnails']['default']['url'] ?? '',
+                    $s['subscriberCount'],
+                    $s['videoCount']
+                );
+            } elseif (!empty($item['id']['playlistId'])) {
+                $pid = $item['id']['playlistId'];
+                $items[] = build_compact_playlist(
+                    $pid,
+                    $item['snippet']['title'],
+                    $item['snippet']['channelTitle'],
+                    $item['snippet']['thumbnails']['default']['url'] ?? '',
+                    $playlistCounts[$pid] ?? 0
+                );
+            }
         }
     } elseif ($searchType == 'search_users') {
         $searchParams = [
@@ -480,7 +594,6 @@ function handle_results($params) {
                 ];
             }
         }
-        $items = [];
         foreach ($itemsData as $item) {
             $cid = $item['id']['channelId'];
             $s = $channelStats[$cid] ?? ['subscriberCount' => 0, 'videoCount' => 0];
@@ -505,7 +618,6 @@ function handle_results($params) {
         if (isset($data['error'])) return ['result' => 'error', 'message' => 'API error'];
         $itemsData = $data['items'] ?? [];
         $nextPageToken = $data['nextPageToken'] ?? null;
-        $items = [];
         foreach ($itemsData as $item) {
             $items[] = build_compact_playlist(
                 $item['id']['playlistId'],
@@ -517,28 +629,50 @@ function handle_results($params) {
         }
     }
 
-    $section = build_item_section($items);
     $continuations = [];
     if ($nextPageToken) {
+        $tokenPayload = [
+            'pageToken' => $nextPageToken,
+            'q' => $query,
+            'search_type' => $searchType
+        ];
         $continuations[] = [
             'item_type' => 'next_continuation_data',
             'click_tracking_params' => random_ctp(),
-            'continuation' => base64_encode($nextPageToken)
+            'continuation' => base64_encode(json_encode($tokenPayload))
         ];
     }
-    $sectionList = build_section_list([$section], $continuations);
 
-    $response = [
-        'result' => 'ok',
-        'conn' => 'wifi',
-        'build_signature' => 'en:0',
-        'signed_in_username' => '',
-        'build_id' => 0,
-        'content' => [
-            'search_results' => $sectionList,
-            'pyv' => ['request_afc' => false]
-        ]
-    ];
+    if ($isContinuation) {
+        $section = [
+            'item_type' => 'item_section',
+            'contents' => $items,
+            'continuations' => $continuations
+        ];
+        $response = [
+            'result' => 'ok',
+            'conn' => 'wifi',
+            'signed_in_username' => '',
+            'build_id' => 0,
+            'content' => [
+                'continuation_contents' => $section
+            ]
+        ];
+    } else {
+        $response = [
+            'result' => 'ok',
+            'conn' => 'wifi',
+            'build_id' => 0,
+            'content' => [
+                'search_results' => [
+                    'contents' => $items,
+                    'continuations' => $continuations
+                ],
+                'pyv' => ['request_afc' => false]
+            ]
+        ];
+    }
+
     cache_set($cacheKey, $response);
     return $response;
 }
@@ -772,14 +906,22 @@ function handle_browse($params) {
         'title' => 'Home',
         'selected' => ($selectedTab === 'home'),
         'content' => $homeSectionList,
-        'endpoint' => ['click_tracking_params' => random_ctp(), 'url' => '/browse?browse_id=' . $browseId . '&tab=home']
+        'endpoint' => [
+            'click_tracking_params' => random_ctp(),
+            '_navigation_endpoint_type' => 'generic_url',
+            'url' => '/browse?browse_id=' . $browseId . '&tab=home'
+        ]
     ];
     $tabs[] = [
         'item_type' => 'tab',
         'title' => 'Videos',
         'selected' => ($selectedTab === 'videos'),
         'content' => $videoContent,
-        'endpoint' => ['click_tracking_params' => random_ctp(), 'url' => '/browse?browse_id=' . $browseId . '&tab=videos']
+        'endpoint' => [
+            'click_tracking_params' => random_ctp(),
+            '_navigation_endpoint_type' => 'generic_url',
+            'url' => '/browse?browse_id=' . $browseId . '&tab=videos'
+        ]
     ];
     if (!empty($playlistItems)) {
         $tabs[] = [
@@ -787,7 +929,11 @@ function handle_browse($params) {
             'title' => 'Playlists',
             'selected' => ($selectedTab === 'playlists'),
             'content' => $playlistContent,
-            'endpoint' => ['click_tracking_params' => random_ctp(), 'url' => '/browse?browse_id=' . $browseId . '&tab=playlists']
+            'endpoint' => [
+                'click_tracking_params' => random_ctp(),
+                '_navigation_endpoint_type' => 'generic_url',
+                'url' => '/browse?browse_id=' . $browseId . '&tab=playlists'
+            ]
         ];
     }
 
@@ -887,8 +1033,6 @@ function handle_browse($params) {
     $response = [
         'result' => 'ok',
         'conn' => 'wifi',
-        'build_signature' => 'en:0',
-        'signed_in_username' => '',
         'build_id' => 0,
         'content' => [
             'browse_id' => $browseId,
@@ -1027,7 +1171,7 @@ function handle_playlist($params) {
         'item_type' => 'playlist_video_list',
         'playlist_id' => $playlistId,
         'contents' => $videos,
-        'continuations' => [] // maybe I can add continuation
+        'continuations' => []
     ];
     $section = [
         'item_type' => 'item_section',
@@ -1043,8 +1187,6 @@ function handle_playlist($params) {
     $response = [
         'result' => 'ok',
         'conn' => 'wifi',
-        'build_signature' => 'en:0',
-        'signed_in_username' => '',
         'build_id' => 0,
         'content' => [
             'playlist_header' => $playlistHeader,
@@ -1057,13 +1199,15 @@ function handle_playlist($params) {
 }
 
 // =============================================
-// Watch controller, I'm debugging
+// Watch controller
 // =============================================
 function handle_watch($params) {
     $videoId = $params['v'] ?? '';
     if (!$videoId) {
         return ['result' => 'error', 'message' => 'Missing video id'];
     }
+    
+    $playlistId = $params['list'] ?? '';
 
     $cacheKey = 'watch_' . $videoId;
     if ($cached = cache_get($cacheKey)) return $cached;
@@ -1092,6 +1236,20 @@ function handle_watch($params) {
     $thumbnailDefault = $snippet['thumbnails']['default']['url'] ?? '';
     $thumbnailHigh = $snippet['thumbnails']['high']['url'] ?? $thumbnailDefault;
     $thumbnailForWatch = '//i.ytimg.com/vi/' . $videoId . '/mqdefault.jpg';
+    
+    $channelData = youtube_api('channels', [
+        'part' => 'snippet,statistics',
+        'id' => $channelId
+    ]);
+    $channelThumb = $thumbnailDefault;
+    $channelSubscriberCount = 0;
+    if (!empty($channelData['items'])) {
+        $ch = $channelData['items'][0];
+        $channelThumb = $ch['snippet']['thumbnails']['default']['url']
+            ?? $ch['snippet']['thumbnails']['medium']['url']
+            ?? $thumbnailDefault;
+        $channelSubscriberCount = (int)($ch['statistics']['subscriberCount'] ?? 0);
+    }
 
     $relatedParams = [
         'part' => 'snippet',
@@ -1106,7 +1264,7 @@ function handle_watch($params) {
         $videoIds = [];
         $relatedItems = [];
         foreach ($relatedData['items'] as $item) {
-            $vid = $item['id']['videoId'];
+            $vid = $item['id']['videoId'] ?? null;
             if ($vid && $vid != $videoId) {
                 $videoIds[] = $vid;
                 $relatedItems[$vid] = $item;
@@ -1127,12 +1285,15 @@ function handle_watch($params) {
         }
         foreach ($relatedItems as $vid => $item) {
             $d = $details[$vid] ?? ['duration' => 0, 'viewCount' => 0];
+
             $relatedVideos[] = [
                 'title' => $item['snippet']['title'],
                 'thumbnail_info' => [
                     'url' => $item['snippet']['thumbnails']['default']['url'] ?? '',
-                    'posy' => 0, 'posx' => 0,
-                    'width' => 128, 'height' => 960,
+                    'posy' => 0,
+                    'posx' => 0,
+                    'width' => 128,
+                    'height' => 960,
                     'stitched' => 1,
                     'thumb_width' => 120,
                     'thumb_height' => 72
@@ -1145,7 +1306,20 @@ function handle_watch($params) {
             ];
         }
     }
-
+    if ($playlistId) {
+        $plItemsData = youtube_api('playlistItems', [
+            'part' => 'snippet',
+            'playlistId' => $playlistId,
+            'maxResults' => 50
+        ]);
+        foreach ($plItemsData['items'] ?? [] as $i => $it) {
+            if (($it['snippet']['resourceId']['videoId'] ?? '') === $videoId) {
+                $currentIndex = $i;
+                break;
+            }
+        }
+    }
+    
     $xsrfToken = 'QUFFLUhqa2NMbUdKTDZlZWl4aFBIVnQwN3FyTmc2M0hwQXxBQ3Jtc0trX044MG5iMHl6T0VLU1ljSUJ2dzB5a2ExX0Z2b1M3UjBmcVZpdXNoWVZEbjNQNjJYMUZEalJOOVIzR3RNdzZSQmxtWjBKWHhueDNzZXQ4QVNkcUZaRlg2Vno2TVhIaURwVWlyYmxEbHJYdllqOXRBRjBKc3NRV2lPUTZaZ0MtMjJDVkFXTnJaTllYZVZFNm1fUFNsWk5jbDlUbEE=';
     $sentimentToken = 'QUFFLUhqbjk2am9lWVNjQTc5ZVdKSC1OVk1wQWY1VlB0UXxBQ3Jtc0treEVwblNJRFlrQ2xJNGlKM2dpSDFfQThkN18teV9SVFdzT1U5Z1lVQUhzRGlZbzJidl9yb0dnekJEdmFFbXppZWxBOXF3b0tKdm1IcTBDd0pfc3NzajdPRHpTVUh4WjJKS0RqRy1DRm5hVHNLYzVHYVJXRFh5V2JpSjZEVFRnNnlkNWdQZ0RyMzY4TjI3cHdkd25WWTZycFl6Qmc=';
 
@@ -1163,26 +1337,67 @@ function handle_watch($params) {
                     'text' => $channelTitle,
                     'endpoint' => [
                         'click_tracking_params' => random_ctp(),
+                        '_navigation_endpoint_type' => 'generic_url',
                         'url' => '/channel/' . $channelId
                     ]
                 ]
             ]
         ],
+        'menu' => [
+            'button' => [
+                'item_type' => 'button',
+                'style' => 'overflow_button',
+                'text' => fmt('More options'),
+                'accessibility' => [
+                    'label' => 'More options'
+                ],
+                'icon' => [
+                    'icon_type' => 'more_vert',
+                    'url' => '',
+                    'width' => 24,
+                    'height' => 24,
+                    'thumb_width' => 24,
+                    'thumb_height' => 24,
+                    'posx' => 0,
+                    'posy' => 0,
+                    'stitched' => 0
+                ],
+                'is_disabled' => false
+            ],
+            'items' => [[
+                'item_type' => 'menu_service_item',
+                'is_disabled' => false,
+                'service_endpoint' => [
+                    'click_tracking_params' => random_ctp(),
+                    '_service_endpoint_type' => 'playlist_edit',
+                    'params' => [
+                        'playlist_id' => 'WL',
+                        'video_id' => $videoId,
+                        'session_token' => 'QUFFLUhqblY1SFFiWEdCMlFTeEJCWm4xLXlFOUV6NnVyZ3xBQ3Jtc0trRGVUSEwwUHBlX0swR21IUHhjcjljaGI0ajVtODVpLW02dHN2SGdlLWVaaHJ6SDg4ZDhsNzdtU0NqX3JZOXYzUDd2ZWNGMk83UGIwRWE1eW9vcERFYnpXV3VfUk13SzhJOXAwWE53dENuSmZrcXhSZw=='
+                    ],
+                    'url' => '/playlist_edit_service?action_add_video=1',
+                    'actions' => [['action' => 1]]
+                ],
+                'text' => fmt('Add to Watch Later')
+            ]]
+        ],
         'date_text' => fmt('Published on ' . date('M d, Y', strtotime($snippet['publishedAt']))),
         'description' => fmt($snippet['description'] ?? ''),
         'thumbnail' => [
-            'url' => $thumbnailDefault,
-            'posy' => 19, 'posx' => 0,
+            'url' => $channelThumb,
+            'posy' => 0,
+            'posx' => 0,
             'stitched' => 0,
             'thumb_width' => 88,
             'thumb_height' => 88
         ],
         'subscribe_button' => [
+            'item_type' => 'subscribe_button',
             'subscribed' => false,
             'channel_id' => $channelId,
             'xsrf_token' => $xsrfToken,
-            'subscriber_count_text' => fmt('0'),
-            'long_subscriber_count_text' => fmt('0 subscribers'),
+            'subscriber_count_text' => fmt(number_format($channelSubscriberCount)),
+            'long_subscriber_count_text' => fmt(number_format($channelSubscriberCount)) . 'subscribers',
             'unsubscribed_button_text' => fmt('Subscribe'),
             'subscribed_button_text' => fmt('Subscribed'),
             'service_endpoints' => [
@@ -1234,25 +1449,104 @@ function handle_watch($params) {
         'contents' => [$videoItem],
         'continuations' => []
     ];
+    
+        $playlistPanel = null;
+    if ($playlistId) {
+        $plData = youtube_api('playlists', [
+            'part' => 'snippet',
+            'id' => $playlistId
+        ]);
+        $plSnippet = $plData['items'][0]['snippet'] ?? [];
+
+        $plItemsData = youtube_api('playlistItems', [
+            'part' => 'snippet',
+            'playlistId' => $playlistId,
+            'maxResults' => 50
+        ]);
+        $plItems = $plItemsData['items'] ?? [];
+
+        $plVideoIds = array_map(function($i) {
+            return $i['snippet']['resourceId']['videoId'];
+        }, $plItems);
+
+        $plDetails = [];
+        if (!empty($plVideoIds)) {
+            $detailsData = youtube_api('videos', [
+                'part' => 'contentDetails,statistics',
+                'id' => implode(',', $plVideoIds)
+            ]);
+            foreach ($detailsData['items'] ?? [] as $v) {
+                $plDetails[$v['id']] = [
+                    'duration' => iso8601_to_seconds($v['contentDetails']['duration']),
+                    'viewCount' => $v['statistics']['viewCount'] ?? 0
+                ];
+            }
+        }
+
+        $panelVideos = [];
+        $currentIndex = 0;
+
+        foreach ($plItems as $idx => $item) {
+            $vid = $item['snippet']['resourceId']['videoId'] ?? null;
+            if (!$vid) continue;
+
+            if ($vid === $videoId) {
+                $currentIndex = $idx;
+            }
+
+            $d = $plDetails[$vid] ?? ['duration' => 0, 'viewCount' => 0];
+            $durationStr = format_duration($d['duration']);
+            $viewCountStr = $d['viewCount'] ? number_format($d['viewCount']) . ' views' : '';
+            $thumbUrl = 'https://i.ytimg.com/vi/' . $vid . '/default.jpg';
+
+            $panelVideos[] = [
+                'item_type' => 'playlist_panel_video',
+                'video_id' => $vid,
+                'encrypted_id' => $vid,
+                'title' => fmt($item['snippet']['title'] ?? ''),
+                'short_byline' => fmt($item['snippet']['channelTitle'] ?? ''),
+                'length' => fmt($durationStr),
+                'view_count' => fmt($viewCountStr),
+                'thumbnail' => [
+                    'url' => $thumbUrl
+                ],
+                'endpoint' => [
+                    'click_tracking_params' => random_ctp(),
+                    '_navigation_endpoint_type' => 'generic_url',
+                    'url' => '/watch?v=' . $vid . '&list=' . $playlistId . '&index=' . $idx
+                ]
+            ];
+        }
+
+        $playlistPanel = [
+            'playlist_id' => $playlistId,
+            'title_text' => fmt($plSnippet['title'] ?? 'Playlist'),
+            'short_byline_text' => fmt($plSnippet['channelTitle'] ?? ''),
+            'total_videos' => count($panelVideos),
+            'current_index' => $currentIndex,
+            'is_infinite' => false,
+            'playlist_share_url' => 'https://m.youtube.com/watch?v=' . $videoId . '&list=' . $playlistId,
+            'contents' => $panelVideos
+        ];
+    }
 
     $response = [
         'result' => 'ok',
         'conn' => 'wifi',
-        'build_signature' => 'en:0',
-        'signed_in_username' => '',
         'build_id' => 0,
         'content' => [
             'video' => [
                 'title' => $snippet['title'],
-                'watch_link' => '/watch?v=' . $videoId,
+                'watch_link' => '/watch?v=' . $videoId . ($playlistId ? '&list=' . $playlistId : ''),
                 'length_seconds' => $durationSec,
                 'encrypted_id' => $videoId,
                 'comment_count' => $commentCount,
                 'longform' => $durationSec > 600,
                 'thumbnail_for_watch' => $thumbnailForWatch,
-                'duration' => format_duration($durationSec)
+                'duration' => format_duration($durationSec),
             ],
-            'video_main_content' => $videoMainContent,   // <-- изменено
+            'video_main_content' => $videoMainContent,
+            'playlist_panel' => $playlistPanel,
             'related_videos' => $relatedVideos,
             'comment_section' => [
                 'item_type' => 'comment_section',
@@ -1263,6 +1557,39 @@ function handle_watch($params) {
                         'runs' => [
                             ['bold' => true, 'text' => 'Comments'],
                             ['text' => ' • ' . $commentCount]
+                        ]
+                    ]
+                ],
+                'sharebox' => [
+                    'item_type' => 'comment_simplebox',
+                    'author_thumbnail' => [
+                        'url' => '//s.ytimg.com/yts/img/avatar_32-vflI3ugzv.png',
+                        'thumb_width' => 32,
+                        'thumb_height' => 32,
+                        'posx' => 0,
+                        'posy' => 7,
+                        'stitched' => 0
+                    ],
+                    'prepare_account_endpoint' => [
+                        '_navigation_endpoint_type' => 'generic_url',
+                        'click_tracking_params' => random_ctp(),
+                        'url' => '/signin?next=%2Fwatch%3Fv%3D' . $videoId . '%26itct%3D' . random_ctp()
+                    ],
+                    'placeholder_text' => fmt('Add a public comment...'),
+                    'submit_button' => [
+                        'item_type' => 'button',
+                        'style' => 1,
+                        'is_disabled' => true,
+                        'text' => fmt('Post'),
+                        'tooltip' => '',
+                        'service_endpoint' => [
+                            '_service_endpoint_type' => 'comment_create',
+                            'click_tracking_params' => random_ctp(),
+                            'url' => '/comment_service?action_create=1',
+                            'params' => [
+                                'video_id' => $videoId,
+                                'session_token' => $xsrfToken
+                            ]
                         ]
                     ]
                 ],
@@ -1281,25 +1608,29 @@ function handle_watch($params) {
             ],
             'swfcfg' => [
                 'html5' => true,
-                'args' => [
-                    'video_id' => $videoId,
-                    'title' => $snippet['title'],
-                    'length_seconds' => (string)$durationSec,
-                    'view_count' => (string)$viewCount,
-                    'author' => $channelTitle,
-                    'ucid' => $channelId,
-                    'token' => '1',
-                    'enablejsapi' => 1,
-                    'allow_ratings' => '1',
-                    'allow_embed' => '1',
-                    'ps' => 'native',
-                    'c' => 'MWEB',
-                    'hl' => 'en_US',
-                    'plid' => 'AAUZQNas01T5hhAJ',
-                    'cl' => '96656890',
-                    'sourceid' => 'r',
-                    'url_encoded_fmt_stream_map' => 'url=http%3A%2F%2Flocalhost%3A8000%2Fstream%3Fv%3D' . $videoId . '&itag=18&type=video%2Fmp4%3B+codecs%3D%22avc1.42001E%2C+mp4a.40.2%22&quality=medium'
-                ],
+        'args' => [
+            'video_id' => $videoId,
+            'title' => $snippet['title'],
+            'length_seconds' => (string)$durationSec,
+            'view_count' => (string)$viewCount,
+            'author' => $channelTitle,
+            'ucid' => $channelId,
+            'token' => '1',
+            'enablejsapi' => 1,
+            'allow_ratings' => '1',
+            'allow_embed' => '1',
+            'ps' => 'native',
+            'c' => 'MWEB',
+            'hl' => 'en_US',
+            'plid' => 'AAUZQNas01T5hhAJ',
+            'cl' => '96656890',
+            'sourceid' => 'r',
+            'url_encoded_fmt_stream_map' => 'url=http%3A%2F%2Flocalhost%3A8000%2Fstream%3Fv%3D' . $videoId . '&itag=18&type=video%2Fmp4%3B+codecs%3D%22avc1.42001E%2C+mp4a.40.2%22&quality=medium',
+
+            'list' => $playlistId,
+            'el' => 'embedded',
+            'index' => (string)$currentIndex,
+        ],
                 'assets' => [
                     'js' => 'https://s.ytimg.com/yts/jsbin/html5player-en_US-vflPcWTEd/html5player.js',
                     'css' => 'https://s.ytimg.com/yts/cssbin/www-player-vflu9LRGK.css'
@@ -1319,7 +1650,7 @@ function handle_watch($params) {
             'allow_comments' => true,
             'allow_ratings' => true,
             'should_prompt_merge_identity' => false,
-            'next_url' => '/related?ctoken=' . random_ctp(),
+            'next_url' => '',
             'pyv_content' => [
                 'tag_for_child_directed' => false,
                 'google_cust_gender' => '',
@@ -1453,8 +1784,6 @@ function handle_watch_comment($params) {
     $response = [
         'result' => 'ok',
         'conn' => 'wifi',
-        'build_signature' => 'en:0',
-        'signed_in_username' => '',
         'build_id' => 0,
         'content' => [
             'continuation_contents' => [
@@ -1468,20 +1797,6 @@ function handle_watch_comment($params) {
                             ['text' => ' • ' . (isset($commentsData['pageInfo']['totalResults']) ? $commentsData['pageInfo']['totalResults'] : count($items))]
                         ]
                     ]
-                ],
-                'sharebox' => [
-                    'item_type' => 'comment_simplebox',
-                    'author_thumbnail' => [
-                        'url' => '//s.ytimg.com/yts/img/avatar_32-vflI3ugzv.png',
-                        'thumb_width' => 32, 'thumb_height' => 32,
-                        'posx' => 0, 'posy' => 7, 'stitched' => 0
-                    ],
-                    'prepare_account_endpoint' => [
-                        '_navigation_endpoint_type' => 'generic_url',
-                        'click_tracking_params' => random_ctp(),
-                        'url' => '/signin?next=%2Fwatch%3Fv%3D' . $videoId . '%26itct%3D' . random_ctp()
-                    ],
-                    'placeholder_text' => fmt('Add a public comment...')
                 ],
                 'continuations' => $nextContinuation ? [
                     [
@@ -1537,7 +1852,7 @@ function handle_guide_ajax($params) {
                     '_command_type' => 'generic_url',
                     'click_tracking_params' => 'CBEQtSwYACITCIDq34DbytcCFcEkfgodVgQBrzIIZy1zeXN0ZW0='
                 ],
-                'thumbnail' => (object)[] // пустой объект
+                'thumbnail' => (object)[]
             ],
             [
                 'item_type' => 'guide_entry',
@@ -1637,8 +1952,6 @@ function handle_guide_ajax($params) {
     $response = [
         'result' => 'ok',
         'conn' => 'wifi',
-        'build_signature' => 'en:0',
-        'signed_in_username' => '',
         'build_id' => 0,
         'timestamp' => time(),
         'csn' => 'q4IRWpGUB8nL-wPn64DIAw', // можно генерировать свой
@@ -1649,6 +1962,82 @@ function handle_guide_ajax($params) {
             ],
             'innertube_guide_error' => null
         ]
+    ];
+
+    cache_set($cacheKey, $response);
+    return $response;
+}
+
+function handle_list_ajax($params) {
+    $list = $params['list'] ?? '';
+    if (!$list) {
+        return [
+            'title' => '',
+            'description' => '',
+            'author' => '',
+            'loop' => false,
+            'index' => 0,
+            'video' => []
+        ];
+    }
+
+    $cacheKey = 'list_ajax_v5_' . $list;
+    if ($cached = cache_get($cacheKey)) return $cached;
+
+    $plData = youtube_api('playlists', ['part' => 'snippet', 'id' => $list]);
+    $plSnippet = $plData['items'][0]['snippet'] ?? [];
+
+    $itemsData = youtube_api('playlistItems', [
+        'part' => 'snippet',
+        'playlistId' => $list,
+        'maxResults' => 50
+    ]);
+    $items = $itemsData['items'] ?? [];
+    $videoIds = array_map(function($i) {
+        return $i['snippet']['resourceId']['videoId'];
+    }, $items);
+
+    $details = [];
+    if (!empty($videoIds)) {
+        $d = youtube_api('videos', [
+            'part' => 'contentDetails,statistics,snippet',
+            'id' => implode(',', $videoIds)
+        ]);
+        foreach ($d['items'] ?? [] as $v) {
+            $details[$v['id']] = [
+                'duration' => iso8601_to_seconds($v['contentDetails']['duration']),
+                'channelTitle' => $v['snippet']['channelTitle'] ?? ''
+            ];
+        }
+    }
+
+    $videos = [];
+    foreach ($items as $item) {
+        $vid = $item['snippet']['resourceId']['videoId'] ?? null;
+        if (!$vid) continue;
+
+        $dur = $details[$vid]['duration'] ?? 0;
+        $author = $details[$vid]['channelTitle']
+            ?? $item['snippet']['channelTitle']
+            ?? '';
+
+        $videos[] = [
+            'encrypted_id' => $vid,
+            'title' => $item['snippet']['title'] ?? '',
+            'author' => $author,
+            'length_seconds' => (int)$dur,
+            'iurl' => 'https://i.ytimg.com/vi/' . $vid . '/default.jpg',
+            'iurlhq' => 'https://i.ytimg.com/vi/' . $vid . '/hqdefault.jpg'
+        ];
+    }
+
+    $response = [
+        'title' => $plSnippet['title'] ?? 'Playlist',
+        'description' => $plSnippet['description'] ?? '',
+        'author' => $plSnippet['channelTitle'] ?? '',
+        'loop' => false,
+        'index' => 0,
+        'video' => $videos
     ];
 
     cache_set($cacheKey, $response);
@@ -1706,7 +2095,11 @@ if (strpos($path, '/channel/') === 0) {
 
 switch ($path) {
     case '/':
-        readfile('index.html');
+        if (IS_TABLET) {
+            readfile('tablet.html');
+        } else {
+            readfile('index.html');
+        }
         break;
     case '/feed':
         $response = handle_feed($params);
@@ -1723,10 +2116,10 @@ switch ($path) {
     case '/watch':
         $response = handle_watch($params);
         break;
-    case '/watch_comment':   // <-- НОВЫЙ ЭНДПОИНТ
+    case '/watch_comment':
         $response = handle_watch_comment($params);
         break;
-    case '/comment_service': // если используется старый способ (iframe)
+    case '/comment_service':
         $html = handle_comment_service($params);
         header('Content-Type: text/html; charset=utf-8');
         echo $html;
@@ -1734,6 +2127,11 @@ switch ($path) {
     case '/guide_ajax':
         $response = handle_guide_ajax($params);
         break;
+    case '/list_ajax':
+        $response = handle_list_ajax($params);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($response);
+        exit;
     case '/stream':
          require 'stream.php';
          break;
@@ -1742,7 +2140,7 @@ switch ($path) {
         break;
 }
 
-if ($response !== null) {
+if (isset($response)) {
     header('Content-Type: application/json; charset=utf-8');
     echo ")]}'" . json_encode($response);
 }
